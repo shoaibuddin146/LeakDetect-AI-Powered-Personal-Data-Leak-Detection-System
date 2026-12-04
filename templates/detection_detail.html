@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block title %}Detection Details - Data Leak Detector{% endblock %}
+{% block content %}
+<div style="max-width: 800px; margin: 0 auto;">
+    <div style="margin-bottom: 2rem;">
+        <a href="{{ url_for('detections') }}" class="btn btn-secondary">Back: Back to Detections</a>
+    </div>
+
+    <div class="card">
+        <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 1.5rem;">
+            <div>
+                <h2>Detection Details</h2>
+                <p style="color: #94a3b8;">Detected on {{ detection.detected_at.strftime('%B %d, %Y at %H:%M UTC') }}</p>
+            </div>
+            <span class="badge badge-{{ detection.risk_level }}" style="font-size: 1rem;">{{ detection.risk_level }}</span>
+        </div>
+
+        <div style="display: grid; gap: 1.5rem;">
+            <div>
+                <label style="color: #94a3b8; font-size: 0.875rem;">DATA TYPE</label>
+                <p style="font-size: 1.125rem; text-transform: uppercase;">{{ detection.data_type }}</p>
+            </div>
+
+            <div>
+                <label style="color: #94a3b8; font-size: 0.875rem;">MATCHED VALUE</label>
+                <div style="background: #eef4fb; color: #173b63; border: 1px solid #d3e1f0; padding: 1rem; border-radius: 8px; font-family: monospace; word-break: break-all;">
+                    {{ detection.matched_value }}
+                </div>
+            </div>
+
+            <div>
+                <label style="color: #94a3b8; font-size: 0.875rem;">CONFIDENCE SCORE</label>
+                <div style="display: flex; align-items: center; gap: 1rem;">
+                    <div style="flex: 1; height: 8px; background: #334155; border-radius: 4px; overflow: hidden;">
+                        <div style="width: {{ (detection.match_confidence * 100)|round }}%; height: 100%; background: {% if detection.match_confidence > 0.9 %}#10b981{% elif detection.match_confidence > 0.7 %}#f59e0b{% else %}#ef4444{% endif %};"></div>
+                    </div>
+                    <span>{{ (detection.match_confidence * 100)|round(1) }}%</span>
+                </div>
+            </div>
+
+            <div>
+                <label style="color: #94a3b8; font-size: 0.875rem;">SOURCE URL</label>
+                <a href="{{ detection.source_url }}" target="_blank" style="color: #3b82f6; word-break: break-all;">{{ detection.source_url }}</a>
+            </div>
+
+            {% if detection.snippet %}
+            <div>
+                <label style="color: #94a3b8; font-size: 0.875rem;">CONTEXT SNIPPET</label>
+                <div style="background: #eef4fb; color: #173b63; border: 1px solid #d3e1f0; padding: 1rem; border-radius: 8px; font-family: monospace; white-space: pre-wrap; max-height: 300px; overflow-y: auto;">
+                    {{ detection.snippet }}
+                </div>
+            </div>
+            {% endif %}
+
+            {% if detection.source_name %}
+            <div>
+                <label style="color: #94a3b8; font-size: 0.875rem;">DETECTED BY</label>
+                <p>{{ detection.source_name }}</p>
+            </div>
+            {% endif %}
+
+            {% if detection.ai_summary %}
+            <div style="background: #e6f7ee; color: #174d35; padding: 1rem; border-radius: 8px; border-left: 4px solid #10b981;">
+                <h4 style="margin-bottom: 0.5rem;"> AI Analysis <span style="font-weight: normal; font-size: 0.75rem; color: #25724f;">({{ 'Claude' if detection.ai_provider == 'claude' else 'built-in rules' }})</span></h4>
+                <p style="color: #174d35; margin-bottom: 0.5rem;">{{ detection.ai_summary }}</p>
+                {% if detection.ai_action %}<p style="color: #174d35;"><strong>Next step:</strong> {{ detection.ai_action }}</p>{% endif %}
+            </div>
+            {% endif %}
+
+            <div style="background: #eaf2fd; color: #173b63; padding: 1rem; border-radius: 8px; border-left: 4px solid #3b82f6;">
+                <h4 style="margin-bottom: 0.5rem;"> Recommended Actions</h4>
+                <ul style="margin-left: 1.5rem; color: #173b63;">
+                    <li>Change your password immediately if this is a password leak</li>
+                    <li>Enable two-factor authentication (2FA) on affected accounts</li>
+                    <li>Monitor your accounts for suspicious activity</li>
+                    <li>Consider using a password manager</li>
+                    <li>Check other accounts that may use the same credentials</li>
+                </ul>
+            </div>
+
+            {% if not detection.is_resolved %}
+            <form method="POST" action="{{ url_for('resolve_detection', detection_id=detection.id) }}">
+                <button type="submit" class="btn btn-success">Mark as Resolved</button>
+            </form>
+            {% else %}
+            <div class="alert alert-success"> This detection has been marked as resolved.</div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

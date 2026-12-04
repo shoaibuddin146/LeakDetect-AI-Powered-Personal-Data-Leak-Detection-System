@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}Dashboard - Data Leak Detector{% endblock %}
+{% block content %}
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
+    <div>
+        <h1>Welcome, {{ user.full_name or user.email }}</h1>
+        <p style="color: #94a3b8;">Monitor your personal data across the web</p>
+    </div>
+    <form method="POST" action="{{ url_for('scan') }}" style="display: inline; max-width: 470px;">
+        <label style="display:flex; align-items:center; gap:8px; margin-bottom:10px; font-size:14px;">
+            <input type="checkbox" name="use_local_ai" checked>
+            <span>Use Local AI</span>
+        </label>
+        <label style="display:flex; align-items:center; gap:8px; margin-bottom:10px; font-size:14px;">
+            <input type="checkbox" name="use_cloud_ai">
+            <span>Use Cloud AI (Claude)</span>
+        </label>
+        <p style="font-size:12px;color:#94a3b8; margin-bottom:12px;">
+            Pattern matching and breach checks always run. Cloud analysis also requires API settings in .env.
+        </p>
+        <button type="submit" class="btn btn-primary"> Start Scan</button>
+    </form>
+</div>
+
+<div class="stats-grid">
+    <div class="stat-card">
+        <div class="stat-value" id="stat-total_monitored">{{ stats.total_monitored }}</div>
+        <div class="stat-label">Monitored Items</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-value" id="stat-total_detections">{{ stats.total_detections }}</div>
+        <div class="stat-label">Total Detections</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-value" id="stat-unread_detections" style="color: #f59e0b;">{{ stats.unread_detections }}</div>
+        <div class="stat-label">Unread Alerts</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-value" id="stat-critical_detections" style="color: #ef4444;">{{ stats.critical_detections }}</div>
+        <div class="stat-label">Critical Risks</div>
+    </div>
+</div>
+
+<div class="card">
+    <h3 style="margin-bottom: 1rem;">Recent Detections <span id="live-dot" style="font-size: 0.75rem; color: #10b981; font-weight: normal;">Auto-refresh</span></h3>
+    <table>
+        <thead>
+            <tr><th>Risk</th><th>Type</th><th>Found</th><th>Date</th><th>Action</th></tr>
+        </thead>
+        <tbody id="recent-body">
+            {% for d in recent_detections %}
+            <tr>
+                <td><span class="badge badge-{{ d.risk_level }}">{{ d.risk_level }}</span></td>
+                <td>{{ d.data_type }}</td>
+                <td>{{ d.data_type }} (masked)</td>
+                <td>{{ d.detected_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                <td><a href="{{ url_for('detection_detail', detection_id=d.id) }}" class="btn btn-secondary" style="padding: 0.25rem 0.75rem;">View</a></td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5" style="color: #94a3b8;">No detections yet. <a href="{{ url_for('monitor') }}" style="color: #3b82f6;">Add data to monitor</a> and it will be checked automatically.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+
+<script>window.DETAIL_URL_BASE = "{{ url_for('detections') }}";</script>
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+{% endblock %}

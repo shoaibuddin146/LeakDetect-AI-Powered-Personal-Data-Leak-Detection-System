@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Detections - Data Leak Detector{% endblock %}
+{% block content %}
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
+    <h1>All Detections</h1>
+    <div style="display: flex; gap: 0.5rem;">
+        <select onchange="window.location.href='?risk='+this.value" class="form-control" style="width: auto;">
+            <option value="">All Risks</option>
+            <option value="LOW" {% if risk_filter == 'LOW' %}selected{% endif %}>Low</option>
+            <option value="MEDIUM" {% if risk_filter == 'MEDIUM' %}selected{% endif %}>Medium</option>
+            <option value="HIGH" {% if risk_filter == 'HIGH' %}selected{% endif %}>High</option>
+            <option value="CRITICAL" {% if risk_filter == 'CRITICAL' %}selected{% endif %}>Critical</option>
+        </select>
+    </div>
+</div>
+
+{% if detections.items %}
+<div class="card">
+    <table>
+        <thead>
+            <tr>
+                <th>Status</th>
+                <th>Risk</th>
+                <th>Type</th>
+                <th>Matched Value</th>
+                <th>Source</th>
+                <th>Date</th>
+                <th>Action</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for d in detections.items %}
+            <tr style="{% if not d.is_read %}background: rgba(59, 130, 246, 0.1);{% endif %}">
+                <td>{% if not d.is_read %}New{% else %}Read{% endif %}</td>
+                <td><span class="badge badge-{{ d.risk_level }}">{{ d.risk_level }}</span></td>
+                <td>{{ d.data_type }}</td>
+                <td style="font-family: monospace; max-width: 200px; overflow: hidden; text-overflow: ellipsis;">{{ d.matched_value }}</td>
+                <td style="max-width: 150px; overflow: hidden; text-overflow: ellipsis;">{{ d.source_url }}</td>
+                <td>{{ d.detected_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                <td><a href="{{ url_for('detection_detail', detection_id=d.id) }}" class="btn btn-secondary" style="padding: 0.25rem 0.75rem;">View</a></td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    {% if detections.pages > 1 %}
+    <div style="margin-top: 1rem; display: flex; justify-content: center; gap: 0.5rem;">
+        {% for page in detections.iter_pages() %}
+            {% if page %}
+                <a href="?page={{ page }}{% if risk_filter %}&risk={{ risk_filter }}{% endif %}"
+                   class="btn {% if page == detections.page %}btn-primary{% else %}btn-secondary{% endif %}"
+                   style="padding: 0.5rem 1rem;">{{ page }}</a>
+            {% endif %}
+        {% endfor %}
+    </div>
+    {% endif %}
+</div>
+{% else %}
+<div class="card" style="text-align: center; padding: 3rem;">
+    <p style="color: #94a3b8;">No detections found.</p>
+</div>
+{% endif %}
+{% endblock %}

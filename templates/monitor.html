@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+{% block title %}Monitor Data - Data Leak Detector{% endblock %}
+{% block content %}
+<h1 style="margin-bottom: 2rem;">Monitored Data</h1>
+
+<div class="card">
+    <h3 style="margin-bottom: 0.5rem;">Add New Item to Monitor</h3>
+    <p class="monitor-description">Email, password and domain checks use configured sources. Phone numbers can be checked for public exposure using Claude web search only when Cloud AI and PHONE_WEB_SEARCH are enabled. A public mention is not necessarily a breach. Credit cards use Luhn validation; SSNs use format checks and SINs use checksum validation. Numbers are also compared locally against synthetic exposure records for demonstration. Real-world payment-card exposure: Not available until an authorized provider is configured. A valid number is not proof of a leak. Only masked references are saved. Use synthetic test numbers for your research demonstration.</p>
+    <form method="POST" id="monitor-form">
+        <div class="monitor-form-grid">
+            <div class="form-group">
+                <label>Data Type</label>
+                <select name="data_type" id="monitor-data-type" class="form-control" required>
+                    <option value="email">Email Address</option>
+                    
+                    
+                    
+                    <option value="phone">Phone Number (public exposure search)</option>
+                    <option value="password">Password</option>
+                    <option value="credit_card">Credit Card (local check)</option>
+                    <option value="ssn">US SSN (local check)</option>
+                    <option value="sin">Canadian SIN (local check)</option>
+                    
+                    <option value="domain">Domain (e.g. mycompany.com)</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Value to Monitor</label>
+                <input type="text" name="data_value" id="monitor-data-value" class="form-control" required autocomplete="off" spellcheck="false" placeholder="e.g., john@example.com">
+                <small id="monitor-input-help" class="monitor-help">Enter a valid email address.</small>
+            </div>
+            <div class="form-group">
+                <label>Label (optional)</label>
+                <input type="text" name="label" class="form-control" placeholder="My main email">
+            </div>
+            <button type="submit" class="btn btn-primary" disabled title="Enter a valid value to enable this button">Add</button>
+        </div>
+    </form>
+</div>
+
+{% if monitored_items %}
+<div class="card">
+    <h3 style="margin-bottom: 1rem;">Currently Monitored ({{ monitored_items|length }})</h3>
+    <table>
+        <thead>
+            <tr>
+                <th>Type</th>
+                <th>Label</th>
+                <th>Value</th>
+                <th>Added</th>
+                <th>Action</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in monitored_items %}
+            <tr>
+                <td><span class="badge badge-MEDIUM">{{ item.data_type }}</span></td>
+                <td>{{ item.label }}</td>
+                <td style="font-family: monospace;">{{ item.display_value }}</td>
+                <td>{{ item.created_at.strftime('%Y-%m-%d') }}</td>
+                <td>
+                    <form method="POST" action="{{ url_for('delete_monitored', item_id=item.id) }}" style="display: inline;"
+                          onsubmit="return confirm('Stop monitoring this item?')">
+                        <button type="submit" class="btn btn-danger" style="padding: 0.25rem 0.75rem;">Remove</button>
+                    </form>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endif %}
+<script>
+(function () {
+    'use strict';
+    const form = document.getElementById('monitor-form');
+    const kind = document.getElementById('monitor-data-type');
+    const field = document.getElementById('monitor-data-value');
+    const help = document.getElementById('monitor-input-help');
+    const submit = form.querySelector('button[type="submit"]');
+    const config = {
+        email: {placeholder: 'name@example.com', hint: 'Email address only.', max: 254, mode: 'email', allowed: /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~@-]*$/, valid: v => /^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(v)},
+        phone: {placeholder: '+1 416 555 0100', hint: 'Phone number only, 7 to 15 digits.', max: 26, mode: 'tel', allowed: /^[+0-9 ()-]*$/, valid: v => /^\+?\d[\d ()-]*\d$/.test(v) && (v.match(/\d/g)||[]).length >= 7 && (v.match(/\d/g)||[]).length <= 15},
+        password: {placeholder: 'Enter password', hint: 'Password check uses a partial hash.', max: 256, mode: 'text', allowed: null, valid: v => v.length > 0},
+        credit_card: {placeholder: '4242 4242 4242 4242', hint: 'Test card number only; Luhn is checked when saved.', max: 23, mode: 'numeric', allowed: /^[0-9 -]*$/, valid: v => /^[0-9 -]+$/.test(v) && (v.match(/\d/g)||[]).length >= 13 && (v.match(/\d/g)||[]).length <= 19},
+        ssn: {placeholder: '123-45-6789', hint: 'US SSN: 9 digits, optional hyphens.', max: 11, mode: 'numeric', allowed: /^[0-9-]*$/, valid: v => /^(?:\d{9}|\d{3}-\d{2}-\d{4})$/.test(v)},
+        sin: {placeholder: '123 456 789', hint: 'Canadian SIN: 9 digits, optional spaces.', max: 11, mode: 'numeric', allowed: /^[0-9 -]*$/, valid: v => /^\d{3}[ -]?\d{3}[ -]?\d{3}$/.test(v)},
+        domain: {placeholder: 'example.com', hint: 'Domain name only, without https://.', max: 253, mode: 'url', allowed: /^[a-zA-Z0-9.-]*$/, valid: v => /^(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?\.)+[a-zA-Z]{2,}$/.test(v)}
+    };
+    function selected() { return config[kind.value] || config.email; }
+    function refresh() {
+        const c = selected();
+        const ok = c.valid(field.value.trim());
+        submit.disabled = !ok;
+        help.textContent = !field.value ? c.hint : ok ? 'Input format looks correct. Additional validation runs when saved.' : c.hint;
+    }
+    function updateType() {
+        const c = selected();
+        field.value = '';
+        field.type = kind.value === 'password' ? 'password' : 'text';
+        field.placeholder = c.placeholder;
+        field.inputMode = c.mode;
+        field.maxLength = c.max;
+        refresh();
+    }
+    // Reject invalid characters before they appear, including pasted text.
+    field.addEventListener('beforeinput', function (event) {
+        const c = selected();
+        if (!c.allowed || !event.data || event.isComposing) return;
+        const next = field.value.slice(0, field.selectionStart) + event.data + field.value.slice(field.selectionEnd);
+        if (!c.allowed.test(next)) event.preventDefault();
+    });
+    field.addEventListener('paste', function (event) {
+        const c = selected();
+        if (!c.allowed) return;
+        const pasted = event.clipboardData.getData('text');
+        const next = field.value.slice(0, field.selectionStart) + pasted + field.value.slice(field.selectionEnd);
+        if (!c.allowed.test(next) || next.length > c.max) event.preventDefault();
+    });
+    field.addEventListener('input', function () {
+        const c = selected();
+        if (c.allowed && !c.allowed.test(field.value)) {
+            field.value = Array.from(field.value).filter(char => c.allowed.test(char)).join('').slice(0, c.max);
+        }
+        refresh();
+    });
+    kind.addEventListener('change', updateType);
+    form.addEventListener('submit', function (event) {
+        if (!selected().valid(field.value.trim())) { event.preventDefault(); refresh(); }
+    });
+    updateType();
+})();
+</script>
+{% endblock %}
